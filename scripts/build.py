@@ -67,7 +67,7 @@ def main():
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     out = dist / f"m-gost-{manifest['version']}.zip"
-    include = ["manifest.json", "icons", "popup", "src"]
+    include = ["manifest.json", "icons", "popup", "list", "src"]
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for item in include:
             p = ROOT / item

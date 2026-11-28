@@ -308,14 +308,119 @@ function bibArticle(r, opt) {
   return areas([head, ...(hasHost ? [] : tail), urlPart(r), doiPart(r, opt)], opt) + '.';
 }
 
+/** «// Образовательная платформа Юрайт : [сайт]» — где лежит электронная версия книги, закона, диссертации. */
+function hostSite(r) {
+  return r.medium !== 'print' && clean(r.url) && clean(r.siteName) ? ` // ${noDot(r.siteName)} : ${r.t.site}` : '';
+}
+
+/** «15-е издание» → «15-е изд.» */
+export function normalizeEdition(e) {
+  return clean(e).replace(/\s*издание(?![а-яё])/i, ' изд.').replace(/\s+/g, ' ').trim();
+}
+
+function extentPart(r, opt) {
+  const n = clean(r.totalPages).replace(/\s*(с|c|стр|p|pp)\.?$/i, '');
+  return n ? `${n}${sp(opt)}${r.t.pp}` : '';
+}
+
 function bibBook(r, opt) {
   const first = headAndTitle(r, opt, fullTitle(r));
   const pub = [clean(r.city), clean(r.publisher)].filter(Boolean).join(' : ');
   const pubYear = [pub, clean(r.year)].filter(Boolean).join(', ');
-  const extent = clean(r.totalPages) ? `${clean(r.totalPages)}${sp(opt)}${r.t.pp}` : '';
-  const isbn = clean(r.isbn) ? `ISBN ${clean(r.isbn)}` : '';
-  // Как у статьи и сайта: «— Текст : электронный. — URL: … — DOI: …».
-  return areas([first, pubYear, extent, isbn, contentType(r), urlPart(r), doiPart(r, opt)], opt) + '.';
+  const series = noDot(r.series) ? `(${noDot(r.series).replace(/^\(|\)$/g, '')})` : '';
+  const isbn = clean(r.isbn) ? `ISBN ${clean(r.isbn).replace(/^ISBN\s*/i, '')}` : '';
+  // Как у статьи и сайта: «— Текст : электронный // Платформа : [сайт]. — URL: … — DOI: …».
+  return areas([first, normalizeEdition(r.edition), pubYear, extentPart(r, opt), series, isbn,
+    contentType(r) + hostSite(r), urlPart(r), doiPart(r, opt)], opt) + '.';
+}
+
+// ---------- Диссертации и авторефераты ----------
+
+// Отрасль науки по шифру специальности: старая номенклатура (22.00.08) и новая (5.4.7).
+const SCIENCE_BY_CODE = [
+  [/^01\./, 'физико-математических'], [/^02\./, 'химических'], [/^03\./, 'биологических'],
+  [/^05\./, 'технических'], [/^07\./, 'исторических'], [/^08\./, 'экономических'],
+  [/^09\./, 'философских'], [/^10\./, 'филологических'], [/^12\./, 'юридических'],
+  [/^13\./, 'педагогических'], [/^14\./, 'медицинских'], [/^19\./, 'психологических'],
+  [/^22\./, 'социологических'], [/^23\./, 'политических'], [/^24\./, 'культурологии'],
+  [/^1\.1\./, 'физико-математических'], [/^1\.4\./, 'химических'], [/^1\.5\./, 'биологических'],
+  [/^2\./, 'технических'], [/^3\./, 'медицинских'], [/^5\.1\./, 'юридических'],
+  [/^5\.2\./, 'экономических'], [/^5\.3\./, 'психологических'], [/^5\.4\./, 'социологических'],
+  [/^5\.5\./, 'политических'], [/^5\.6\./, 'исторических'], [/^5\.7\./, 'философских'],
+  [/^5\.8\./, 'педагогических'], [/^5\.9\./, 'филологических'], [/^5\.10\./, 'культурологии'],
+];
+
+/** «22.00.08» + «кандидат наук» → «кандидата социологических наук» */
+export function degreeFor(code, level) {
+  const c = clean(code).match(/^[\d.]+/);
+  const science = c && (SCIENCE_BY_CODE.find(([re]) => re.test(c[0])) || [])[1];
+  const lvl = /доктор/i.test(level || '') ? 'доктора' : 'кандидата';
+  if (!science) return '';
+  return science === 'культурологии' ? `${lvl} ${science}` : `${lvl} ${science} наук`;
+}
+
+/** «22.00.08 - Социология управления» → «22.00.08 «Социология управления»» */
+export function formatSpecialty(s) {
+  const t = clean(s).replace(/^специальность\s*/i, '');
+  const m = t.match(/^(\d+(?:\.\d+)+)\.?\s*[-–—:]?\s*[«"]?([^»"]*?)[»"]?$/);
+  if (!m) return t;
+  return m[2] ? `${m[1]} «${m[2].trim()}»` : m[1];
+}
+
+const DEGREE_ABBR = [
+  [/^кандидата\s+/, 'канд. '], [/^доктора\s+/, 'д-ра '], [/физико-математических/, 'физ.-мат.'],
+  [/социологических/, 'социол.'], [/экономических/, 'экон.'], [/юридических/, 'юрид.'],
+  [/педагогических/, 'пед.'], [/психологических/, 'психол.'], [/исторических/, 'ист.'],
+  [/философских/, 'филос.'], [/филологических/, 'филол.'], [/политических/, 'полит.'],
+  [/технических/, 'техн.'], [/медицинских/, 'мед.'], [/биологических/, 'биол.'], [/химических/, 'хим.'],
+];
+const abbrDegree = (d) => DEGREE_ABBR.reduce((acc, [re, to]) => acc.replace(re, to), clean(d));
+
+/** У диссертации после «/» — полное имя, если оно известно: «Иванов Иван Иванович». */
+function thesisRespName(a, opt) {
+  const g = clean(a.given);
+  return g && !g.includes('.') ? `${a.family} ${g}` : respName(a, opt);
+}
+
+function thesisKind(r) {
+  return r.thesisKind === 'autoreferat' ? 'автореферат диссертации' : 'диссертация';
+}
+
+function bibThesis(r, opt) {
+  const a = r.authors.filter(isPerson)[0];
+  const parts = [noDot(fullTitle(r))];
+  const spec = formatSpecialty(r.specialty);
+  if (spec) parts.push(`специальность ${spec}`);
+  const deg = clean(r.degree);
+  parts.push(deg ? `${thesisKind(r)} на соискание ученой степени ${deg}` : thesisKind(r));
+  let body = parts.join(' : ');
+  const resp = [a ? thesisRespName(a, opt) : '', noDot(r.institution)].filter(Boolean).join(' ; ');
+  if (resp) body += ` / ${resp}`;
+  const first = a ? `${headingName(a, opt)} ${body}` : body;
+  const place = [clean(r.city), clean(r.year)].filter(Boolean).join(', ');
+  return areas([first, place, extentPart(r, opt), contentType(r) + hostSite(r), urlPart(r)], opt) + '.';
+}
+
+// ---------- Нормативные акты ----------
+
+/**
+ * «Об образовании в Российской Федерации : Федеральный закон от 29.12.2012 № 273-ФЗ
+ *  : [принят Государственной думой 21 декабря 2012 года : одобрен Советом Федерации 26 декабря 2012 года]»
+ */
+function lawTitle(r, opt, { adoption = true } = {}) {
+  let act = clean(r.lawKind);
+  if (clean(r.lawDate)) act = `${act} от ${clean(r.lawDate)}`.trim();
+  const num = clean(r.lawNumber).replace(/^(N|№)\s*/i, '');
+  if (num) act = `${act} №${sp(opt)}${num}`.trim();
+  if (clean(r.lawEdition)) act += ` (${noDot(r.lawEdition).replace(/^\(|\)$/g, '')})`;
+  let s = noDot(fullTitle(r));
+  if (act) s += ` : ${act}`;
+  if (adoption && noDot(r.lawAdoption)) s += ` : [${noDot(r.lawAdoption).replace(/^\[|\]$/g, '')}]`;
+  return s;
+}
+
+function bibLaw(r, opt) {
+  return areas([`${lawTitle(r, opt)}.${sp(opt)}${DASH} ${contentType(r)}${hostSite(r)}`, urlPart(r)], opt) + '.';
 }
 
 function bibWebpage(r, opt) {
@@ -329,7 +434,34 @@ function bibWebpage(r, opt) {
 
 // ---------- Подстрочная ссылка (упрощённо, ГОСТ Р 7.0.5-2008) ----------
 
+function footnoteLaw(r, opt, citedPage) {
+  const parts = [lawTitle(r, opt, { adoption: false })];
+  if (r.medium !== 'print' && clean(r.siteName)) parts[0] += ` // ${noDot(r.siteName)}`;
+  const art = clean(citedPage);
+  if (art) parts.push(/^\d/.test(art) ? `Ст.${sp(opt)}${art}` : art.charAt(0).toUpperCase() + art.slice(1));
+  const url = urlPart(r);
+  if (url) parts.push(url);
+  return parts.map(noDot).filter(Boolean).join('. ') + '.';
+}
+
+function footnoteThesis(r, opt, citedPage) {
+  const a = r.authors.filter(isPerson)[0];
+  const kind = r.thesisKind === 'autoreferat' ? 'автореф. дис.' : 'дис.';
+  const deg = clean(r.degree);
+  let lead = `${a ? footnoteName(a, opt) + ' ' : ''}${noDot(fullTitle(r))} : ${kind}${deg ? ` … ${abbrDegree(deg)}` : ''}`;
+  const parts = [lead];
+  const place = [clean(r.city), clean(r.year)].filter(Boolean).join(', ');
+  if (place) parts.push(place);
+  const page = normalizePages(citedPage);
+  if (page) parts.push(`${r.t.p}${sp(opt)}${page}`);
+  const url = urlPart(r);
+  if (url) parts.push(url);
+  return parts.map(noDot).filter(Boolean).join('. ') + '.';
+}
+
 function footnote(r, opt, citedPage) {
+  if (r.type === 'law') return footnoteLaw(r, opt, citedPage);
+  if (r.type === 'thesis') return footnoteThesis(r, opt, citedPage);
   const persons = r.authors.filter(isPerson);
   const orgs = r.authors.filter((a) => !isPerson(a)).map((a) => a.family);
   const n = persons.length;
@@ -377,6 +509,8 @@ export function formatBibliography(rec, options = {}) {
   const type = r.type || (r.journal ? 'article' : 'webpage');
   if (type === 'article') return bibArticle({ ...r, type }, opt);
   if (type === 'book') return bibBook({ ...r, type }, opt);
+  if (type === 'thesis') return bibThesis({ ...r, type }, opt);
+  if (type === 'law') return bibLaw({ ...r, type }, opt);
   return bibWebpage({ ...r, type }, opt);
 }
 

@@ -9,12 +9,14 @@
   <header>
     <div class="brand"><span class="logo">M</span><span>GOST</span></div>
     <span id="status" class="status">Читаю страницу…</span>
+    <button id="openList" class="list-btn" title="Список литературы и выгрузка в Word">Список <b id="listCount">0</b></button>
   </header>
 
   <section class="results">
     <div class="result">
       <div class="result-head">
         <span>Список литературы</span>
+        <button id="addToList" class="ghost" title="Добавить запись в список литературы">+ В список</button>
         <button class="copy" data-target="bib" title="Скопировать">Копировать</button>
       </div>
       <p id="bib" class="out" tabindex="0"></p>
@@ -22,7 +24,7 @@
     <div class="result">
       <div class="result-head">
         <span>Подстрочная ссылка</span>
-        <label class="page-input">с. <input id="citedPage" placeholder="47" size="4"></label>
+        <label class="page-input"><span id="citedLabel">с.</span> <input id="citedPage" placeholder="47" size="4"></label>
         <button class="copy" data-target="foot" title="Скопировать">Копировать</button>
       </div>
       <p id="foot" class="out" tabindex="0"></p>
@@ -38,6 +40,8 @@
             <option value="article">Статья</option>
             <option value="book">Книга</option>
             <option value="webpage">Сайт / страница</option>
+            <option value="law">Нормативный акт</option>
+            <option value="thesis">Диссертация / автореферат</option>
           </select>
         </label>
         <label>Ресурс
@@ -48,41 +52,81 @@
         </label>
       </div>
 
-      <label>Авторы <small>по одному в строке: «Иванов Иван Иванович» или «Иванов, И. И.»</small>
+      <label data-for="article book webpage thesis">Авторы <small>по одному в строке: «Иванов Иван Иванович» или «Иванов, И. И.»</small>
         <textarea name="authors" rows="2"></textarea>
       </label>
 
-      <label>Заглавие
+      <label><span id="titleLabel">Заглавие</span>
         <span class="with-btn">
           <input name="title">
           <button type="button" id="fixCase" title="Убрать КАПС">Аа</button>
         </span>
       </label>
 
-      <label>Подзаголовок <small>у книги — например: учебник, монография</small>
+      <label data-for="article book webpage thesis">Подзаголовок <small>у книги — например: учебник, монография</small>
         <input name="subtitle">
       </label>
 
-      <label data-for="article">Журнал / сборник <input name="journal"></label>
-
-      <div class="row" data-for="book">
-        <label>Город <input name="city" placeholder="Москва"></label>
-        <label>Издательство <input name="publisher"></label>
+      <div data-for="law">
+        <label>Вид акта <small>Федеральный закон, Указ Президента Российской Федерации…</small>
+          <input name="lawKind" list="lawKinds">
+          <datalist id="lawKinds">
+            <option value="Федеральный закон"></option>
+            <option value="Федеральный конституционный закон"></option>
+            <option value="Указ Президента Российской Федерации"></option>
+            <option value="Постановление Правительства Российской Федерации"></option>
+            <option value="Распоряжение Правительства Российской Федерации"></option>
+            <option value="Приказ Министерства науки и высшего образования Российской Федерации"></option>
+          </datalist>
+        </label>
+        <div class="row">
+          <label>От <input name="lawDate" placeholder="29.12.2012"></label>
+          <label>Номер <input name="lawNumber" placeholder="273-ФЗ"></label>
+          <label>Редакция <input name="lawEdition" placeholder="ред. от 04.08.2023"></label>
+        </div>
+        <label>Принятие <small>в квадратных скобках, можно оставить пустым</small>
+          <input name="lawAdoption" placeholder="принят Государственной думой 21 декабря 2012 года : одобрен Советом Федерации …">
+        </label>
       </div>
 
-      <label data-for="webpage">Название сайта <input name="siteName"></label>
+      <div data-for="thesis">
+        <div class="row">
+          <label>Вид
+            <select name="thesisKind">
+              <option value="dissertation">Диссертация</option>
+              <option value="autoreferat">Автореферат</option>
+            </select>
+          </label>
+          <label>Специальность <input name="specialty" placeholder="5.4.7. Социология управления"></label>
+        </div>
+        <label>Степень <input name="degree" placeholder="кандидата социологических наук"></label>
+        <label>Где защищена <input name="institution" placeholder="Московский государственный университет имени М. В. Ломоносова"></label>
+      </div>
+
+      <label data-for="article">Журнал / сборник <input name="journal"></label>
+
+      <div class="row" data-for="book thesis">
+        <label>Город <input name="city" placeholder="Москва"></label>
+        <label data-for="book">Издательство <input name="publisher"></label>
+      </div>
+      <div class="row" data-for="book">
+        <label>Издание <input name="edition" placeholder="2-е изд., перераб. и доп."></label>
+        <label>Серия <input name="series" placeholder="Высшее образование"></label>
+      </div>
+
+      <label data-for="webpage book thesis law">Сайт / платформа <input name="siteName"></label>
 
       <div class="row">
-        <label>Год <input name="year" inputmode="numeric"></label>
+        <label data-for="article book webpage thesis">Год <input name="year" inputmode="numeric"></label>
         <label data-for="article">Том <input name="volume"></label>
         <label data-for="article">Номер <input name="issue"></label>
         <label data-for="article">Страницы <input name="pages" placeholder="45–58"></label>
-        <label data-for="book">Объём, с. <input name="totalPages"></label>
+        <label data-for="book thesis">Объём, с. <input name="totalPages"></label>
       </div>
 
       <label data-for="book">ISBN <input name="isbn"></label>
 
-      <label>DOI
+      <label data-for="article book webpage thesis">DOI
         <span class="with-btn">
           <input name="doi" placeholder="10.xxxx/...">
           <button type="button" id="lookupDoi" title="Заполнить по DOI">Найти</button>
@@ -101,7 +145,7 @@
     <label class="check"><input type="checkbox" id="optDoiColon"> Писать «DOI:» с двоеточием</label>
   </details>
 
-  <footer>ГОСТ Р 7.0.100-2018 · ГОСТ Р 7.0.108-2022 · проверяйте требования своей методички</footer>
+  <footer>ГОСТ Р 7.0.100-2018 · ГОСТ Р 7.0.5-2008 · проверяйте требования своей методички</footer>
 
   <script type="module" src="popup.js"></script>
 </body>

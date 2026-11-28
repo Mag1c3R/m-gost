@@ -34,13 +34,13 @@ body {
   color: var(--text);
 }
 
-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; letter-spacing: .02em; }
 .logo {
   display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px;
   background: var(--accent); color: var(--accent-text); font-size: 14px;
 }
-.status { color: var(--muted); font-size: 12px; text-align: right; max-width: 260px; }
+.status { color: var(--muted); font-size: 12px; text-align: right; flex: 1; min-width: 0; }
 .status.ok { color: var(--ok); }
 .status.warn { color: var(--warn); }
 
@@ -82,3 +82,8 @@ textarea { resize: vertical; }
 .check input { width: auto; }
 
 footer { margin-top: 10px; font-size: 10.5px; color: var(--muted); text-align: center; }
+
+.list-btn { white-space: nowrap; font-size: 12px; padding: 3px 8px; }
+.list-btn b { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 2px; border-radius: 8px;
+  background: var(--accent); color: var(--accent-text); font-size: 11px; text-align: center; }
+button.ghost { font-size: 12px; padding: 3px 8px; color: var(--accent); border-color: var(--accent); background: transparent; font-weight: 600; }

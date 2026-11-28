@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>M-GOST — список литературы</title>
+  <link rel="icon" href="../icons/icon32.png">
+  <link rel="stylesheet" href="list.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><img src="../icons/icon48.png" alt=""><span>M-GOST</span></div>
+    <span class="title">Список литературы <b id="count">0</b></span>
+    <span id="toast" class="toast" role="status"></span>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <button id="sortGost" title="Нормативные акты → русскоязычные → иностранные, внутри — по алфавиту">Упорядочить по ГОСТу</button>
+      <button id="copyAll" class="primary">Копировать всё</button>
+      <button id="downloadDocx" class="primary">Скачать .docx</button>
+      <span class="spacer"></span>
+      <button id="clearAll" class="danger">Очистить</button>
+    </div>
+    <ol id="items" class="items"></ol>
+    <p id="empty" class="empty">Список пуст. Откройте статью, книгу, закон или сайт, нажмите на значок M-GOST и «+&nbsp;В&nbsp;список».</p>
+  </main>
+
+  <footer>ГОСТ Р 7.0.100-2018 · проверяйте требования своей методички · <a href="https://mag1c3r.github.io/m-gost/privacy.html" target="_blank" rel="noopener">конфиденциальность</a></footer>
+  <script type="module" src="list.js"></script>
+</body>
+</html>

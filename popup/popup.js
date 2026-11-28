@@ -1,11 +1,19 @@
-import { formatBibliography, formatFootnote, fixTitleCase, todayRu, DEFAULT_OPTIONS } from '../src/formatter.js';
+import {
+  formatBibliography, formatFootnote, fixTitleCase, todayRu, degreeFor, DEFAULT_OPTIONS,
+} from '../src/formatter.js';
 import { extractPageMetadata } from '../src/extract.js';
 import { fetchCrossref, mergeRecords, normalizeDoi, replaceWithCrossref } from '../src/crossref.js';
+import { parseLegalTitle } from '../src/law.js';
+import { parseRslCard } from '../src/cards.js';
+import { findPdfPageRange } from '../src/pdfpages.js';
+import { addSource, getSources } from '../src/store.js';
 
 const $ = (sel) => document.querySelector(sel);
 const form = $('#form');
 const FIELDS = ['type', 'medium', 'authors', 'title', 'subtitle', 'journal', 'city', 'publisher', 'siteName',
-  'year', 'volume', 'issue', 'pages', 'totalPages', 'isbn', 'doi', 'url', 'accessDate'];
+  'year', 'volume', 'issue', 'pages', 'totalPages', 'isbn', 'doi', 'url', 'accessDate',
+  'edition', 'series', 'lawKind', 'lawDate', 'lawNumber', 'lawEdition', 'lawAdoption',
+  'thesisKind', 'specialty', 'degree', 'institution'];
 
 let options = { ...DEFAULT_OPTIONS };
 
@@ -34,6 +42,7 @@ function fillForm(rec) {
   }
   if (!form.elements.medium.value) form.elements.medium.value = 'electronic';
   if (!form.elements.type.value) form.elements.type.value = 'webpage';
+  if (!form.elements.thesisKind.value) form.elements.thesisKind.value = 'dissertation';
   if (!form.elements.accessDate.value) form.elements.accessDate.value = todayRu();
 }
 
@@ -52,6 +61,8 @@ function applyTypeVisibility() {
   document.querySelectorAll('[data-for]').forEach((el) => {
     el.classList.toggle('hidden', !el.dataset.for.split(' ').includes(type));
   });
+  $('#titleLabel').textContent = type === 'law' ? 'Название акта' : 'Заглавие';
+  $('#citedLabel').textContent = type === 'law' ? 'ст.' : 'с.';
 }
 
 function render() {
@@ -150,24 +161,79 @@ async function readActiveTab() {
   }
 }
 
+/** Разбор того, что страница отдала «сырым»: акты, карточки РГБ, степень по шифру, КАПС. */
+function postProcess(rec) {
+  if (rec.lawRaw) Object.assign(rec, parseLegalTitle(rec.lawRaw, rec.lawBody));
+  if (rec.cardRaw) {
+    const card = parseRslCard(rec.cardRaw);
+    if (card) Object.assign(rec, card, { url: rec.url, siteName: '' });
+  }
+  if (rec.type === 'thesis' && !rec.degree) rec.degree = degreeFor(rec.specialty, rec.degreeLevel);
+  rec.title = fixTitleCase(rec.title || '');
+  // «НАЗВАНИЕ СБОРНИКА : сборник трудов конференции» (eLibrary) — капс снимаем с каждой части отдельно.
+  if (rec.journal) rec.journal = rec.journal.split(' : ').map((p) => fixTitleCase(p)).join(' : ');
+  return rec;
+}
+
+/** КиберЛенинка не указывает страницы — ищем их в колонтитулах PDF той же статьи. */
+async function pagesFromPdf(rec, tab) {
+  if (!tab || rec.type !== 'article' || form.elements.pages.value || !rec.pdfUrl) return false;
+  setStatus('Ищу страницы в PDF…');
+  try {
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: findPdfPageRange, args: [rec.pdfUrl] });
+    const found = res && res.result;
+    if (!found) return false;
+    form.elements.pages.value = found.text;
+    render();
+    setStatus(`Страницы ${found.text.replace('-', '–')} взяты из PDF — проверьте`, 'warn');
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function statusFor(rec, error) {
+  if (error) return [error, 'warn'];
+  if (rec.type === 'law') return ['Нормативный акт — проверьте вид, дату и номер', 'ok'];
+  if (rec.authorsIncomplete) return ['Сайт показал не всех авторов — допишите', 'warn'];
+  if (rec.type === 'thesis') {
+    return rec.city ? ['Диссертация — проверьте степень и место защиты', 'ok'] : ['Диссертация · впишите город защиты', 'warn'];
+  }
+  if (rec.type === 'book' && !rec.totalPages) return ['Книга · впишите объём (сколько страниц)', 'warn'];
+  if (rec.type === 'article' && !rec.pages) return ['Найдено на странице · впишите страницы', 'warn'];
+  if (rec.type === 'article' || rec.type === 'book' || (rec.source || []).includes('json-ld')) {
+    // Статья, книга или страница с разметкой schema.org (Википедия, новости) — данные надёжные.
+    return ['Найдено на странице', 'ok'];
+  }
+  return ['Похоже на обычную страницу — проверьте поля', 'warn'];
+}
+
 async function init() {
   await loadOptions();
-  const { rec, error } = await readActiveTab();
+  refreshCount();
+  const { rec, error, tab } = await readActiveTab();
+  postProcess(rec);
   pageDoi = normalizeDoi(rec.doi);
-  rec.title = fixTitleCase(rec.title || '');
   fillForm(rec);
   render();
 
-  if (error) {
-    setStatus(error, 'warn');
-  } else if (rec.doi) {
-    await lookupDoi(rec);
-  } else if (rec.type === 'article' || rec.type === 'book' || (rec.source || []).includes('json-ld')) {
-    // Статья, книга или страница с разметкой schema.org (Википедия, новости) — данные надёжные.
-    setStatus('Найдено на странице', 'ok');
-  } else {
-    setStatus('Похоже на обычную страницу — проверьте поля', 'warn');
-  }
+  if (!error && rec.doi) await lookupDoi(rec);
+  else setStatus(...statusFor(rec, error));
+  if (!error) await pagesFromPdf({ ...rec, ...readForm(), pdfUrl: rec.pdfUrl }, tab);
+}
+
+// ---------- Список литературы ----------
+
+async function refreshCount() {
+  try { $('#listCount').textContent = (await getSources()).length; } catch (e) { /* нет хранилища */ }
+}
+
+async function addToList() {
+  const res = await addSource(readForm());
+  if (res.added) setStatus(`Добавлено в список · ${res.count}`, 'ok');
+  else if (res.reason === 'duplicate') setStatus('Эта запись уже в списке', 'warn');
+  else setStatus('Сначала заполните заглавие', 'warn');
+  $('#listCount').textContent = res.count;
 }
 
 // ---------- События ----------
@@ -183,6 +249,8 @@ $('#fixCase').addEventListener('click', () => {
   render();
 });
 $('#lookupDoi').addEventListener('click', () => lookupDoi());
+$('#addToList').addEventListener('click', addToList);
+$('#openList').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('list/list.html') }));
 document.querySelectorAll('button.copy').forEach((btn) => {
   btn.addEventListener('click', () => copyFrom(btn.dataset.target, btn));
 });
