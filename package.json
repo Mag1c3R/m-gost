@@ -1,0 +1,11 @@
+{
+  "name": "m-gost",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "build": "python3 scripts/build.py",
+    "icons": "python3 scripts/build.py --icons"
+  }
+}

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>M-GOST</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="logo">M</span><span>GOST</span></div>
+    <span id="status" class="status">Читаю страницу…</span>
+  </header>
+
+  <section class="results">
+    <div class="result">
+      <div class="result-head">
+        <span>Список литературы</span>
+        <button class="copy" data-target="bib" title="Скопировать">Копировать</button>
+      </div>
+      <p id="bib" class="out" tabindex="0"></p>
+    </div>
+    <div class="result">
+      <div class="result-head">
+        <span>Подстрочная ссылка</span>
+        <label class="page-input">с. <input id="citedPage" placeholder="47" size="4"></label>
+        <button class="copy" data-target="foot" title="Скопировать">Копировать</button>
+      </div>
+      <p id="foot" class="out" tabindex="0"></p>
+    </div>
+  </section>
+
+  <details id="editor" open>
+    <summary>Данные источника</summary>
+    <form id="form" autocomplete="off">
+      <div class="row">
+        <label>Тип
+          <select name="type">
+            <option value="article">Статья</option>
+            <option value="book">Книга</option>
+            <option value="webpage">Сайт / страница</option>
+          </select>
+        </label>
+        <label>Ресурс
+          <select name="medium">
+            <option value="electronic">Электронный</option>
+            <option value="print">Печатный</option>
+          </select>
+        </label>
+      </div>
+
+      <label>Авторы <small>по одному в строке: «Иванов Иван Иванович» или «Иванов, И. И.»</small>
+        <textarea name="authors" rows="2"></textarea>
+      </label>
+
+      <label>Заглавие
+        <span class="with-btn">
+          <input name="title">
+          <button type="button" id="fixCase" title="Убрать КАПС">Аа</button>
+        </span>
+      </label>
+
+      <label>Подзаголовок <small>у книги — например: учебник, монография</small>
+        <input name="subtitle">
+      </label>
+
+      <label data-for="article">Журнал / сборник <input name="journal"></label>
+
+      <div class="row" data-for="book">
+        <label>Город <input name="city" placeholder="Москва"></label>
+        <label>Издательство <input name="publisher"></label>
+      </div>
+
+      <label data-for="webpage">Название сайта <input name="siteName"></label>
+
+      <div class="row">
+        <label>Год <input name="year" inputmode="numeric"></label>
+        <label data-for="article">Том <input name="volume"></label>
+        <label data-for="article">Номер <input name="issue"></label>
+        <label data-for="article">Страницы <input name="pages" placeholder="45–58"></label>
+        <label data-for="book">Объём, с. <input name="totalPages"></label>
+      </div>
+
+      <label data-for="book">ISBN <input name="isbn"></label>
+
+      <label>DOI
+        <span class="with-btn">
+          <input name="doi" placeholder="10.xxxx/...">
+          <button type="button" id="lookupDoi" title="Заполнить по DOI">Найти</button>
+        </span>
+      </label>
+
+      <label>URL <input name="url"></label>
+      <label>Дата обращения <input name="accessDate" placeholder="дд.мм.гггг"></label>
+    </form>
+  </details>
+
+  <details id="settings">
+    <summary>Настройки</summary>
+    <label class="check"><input type="checkbox" id="optNbsp"> Неразрывные пробелы (И.&nbsp;И.&nbsp;Иванов)</label>
+    <label class="check"><input type="checkbox" id="optDoi"> Добавлять DOI в запись</label>
+    <label class="check"><input type="checkbox" id="optDoiColon"> Писать «DOI:» с двоеточием</label>
+  </details>
+
+  <footer>ГОСТ Р 7.0.100-2018 · ГОСТ Р 7.0.108-2022 · проверяйте требования своей методички</footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+:root {
+  --bg: #ffffff;
+  --panel: #f5f6f8;
+  --text: #1c1f24;
+  --muted: #6b7280;
+  --line: #e2e5ea;
+  --accent: #2f5bea;
+  --accent-text: #ffffff;
+  --ok: #1d8a4e;
+  --warn: #b45309;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191d;
+    --panel: #22252b;
+    --text: #e8eaed;
+    --muted: #9aa0a8;
+    --line: #33373e;
+    --accent: #6d8cff;
+    --accent-text: #0e1116;
+    --ok: #4ade80;
+    --warn: #fbbf24;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  width: 440px;
+  margin: 0;
+  padding: 12px 14px 10px;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; letter-spacing: .02em; }
+.logo {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px;
+  background: var(--accent); color: var(--accent-text); font-size: 14px;
+}
+.status { color: var(--muted); font-size: 12px; text-align: right; max-width: 260px; }
+.status.ok { color: var(--ok); }
+.status.warn { color: var(--warn); }
+
+.results { display: grid; gap: 8px; }
+.result { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.result-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.result-head > span { font-weight: 600; font-size: 12px; color: var(--muted); flex: 1; }
+.out { margin: 0; font-family: "Times New Roman", Georgia, serif; font-size: 14px; line-height: 1.45; user-select: text; word-break: break-word; }
+.out:empty::before { content: "Заполните заглавие, чтобы получить запись"; color: var(--muted); font-family: system-ui, sans-serif; font-size: 12px; }
+.page-input { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 12px; }
+.page-input input { width: 46px; padding: 2px 4px; }
+
+button {
+  font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  border-radius: 6px; padding: 3px 9px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.copy { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+button.copy.done { background: var(--ok); border-color: var(--ok); }
+
+details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+
+form { display: grid; gap: 6px; }
+label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+label small { font-size: 11px; opacity: .85; }
+input, select, textarea {
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; width: 100%;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+textarea { resize: vertical; }
+.row { display: flex; gap: 6px; }
+.row > label { flex: 1; min-width: 0; }
+.with-btn { display: flex; gap: 4px; }
+.with-btn input { flex: 1; }
+.hidden { display: none !important; }
+.check { display: flex; align-items: center; gap: 6px; color: var(--text); margin: 4px 0; }
+.check input { width: auto; }
+
+footer { margin-top: 10px; font-size: 10.5px; color: var(--muted); text-align: center; }
