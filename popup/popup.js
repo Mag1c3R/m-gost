@@ -1,11 +1,12 @@
 import {
-  formatBibliography, formatFootnote, fixTitleCase, todayRu, degreeFor, DEFAULT_OPTIONS,
+  formatBibliography, formatFootnote, formatInText, fixTitleCase, todayRu, degreeFor, DEFAULT_OPTIONS, STANDARDS,
 } from '../src/formatter.js';
 import { extractPageMetadata } from '../src/extract.js';
 import { fetchCrossref, mergeRecords, normalizeDoi, replaceWithCrossref } from '../src/crossref.js';
 import { parseLegalTitle } from '../src/law.js';
 import { parseRslCard } from '../src/cards.js';
 import { findPdfPageRange } from '../src/pdfpages.js';
+import { fetchIpsHead } from '../src/ips.js';
 import { addSource, getSources } from '../src/store.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -70,6 +71,8 @@ function render() {
   const rec = readForm();
   $('#bib').textContent = formatBibliography(rec, options);
   $('#foot').textContent = formatFootnote(rec, options, $('#citedPage').value);
+  $('#intext').textContent = formatInText(rec, options, $('#citedPage').value);
+  $('#stdName').textContent = STANDARDS[options.standard] || STANDARDS[2018];
 }
 
 // ---------- Копирование ----------
@@ -104,6 +107,8 @@ async function loadOptions() {
   $('#optNbsp').checked = options.nbsp;
   $('#optDoi').checked = options.includeDoi;
   $('#optDoiColon').checked = options.doiLabel.includes(':');
+  $('#optStandard').value = STANDARDS[options.standard] ? options.standard : '2018';
+  $('#optAdoption').checked = options.lawAdoption !== false;
 }
 
 function saveOptions() {
@@ -112,6 +117,8 @@ function saveOptions() {
     nbsp: $('#optNbsp').checked,
     includeDoi: $('#optDoi').checked,
     doiLabel: $('#optDoiColon').checked ? 'DOI: ' : 'DOI ',
+    standard: $('#optStandard').value,
+    lawAdoption: $('#optAdoption').checked,
   };
   chrome.storage.sync.set({ options }).catch(() => {});
   render();
@@ -161,6 +168,18 @@ async function readActiveTab() {
   }
 }
 
+/** ИПС pravo.gov.ru: вид акта и «принят … одобрен …» есть только в тексте, который грузится отдельно. */
+async function enrichFromIps(rec, tab) {
+  if (!rec.ipsNd || !tab) return;
+  try {
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: fetchIpsHead, args: [rec.ipsNd] });
+    const got = res && res.result;
+    if (!got) return;
+    rec.lawRaw = `${got.kind ? `${got.kind} ` : ''}"${rec.lawRaw}"`;
+    rec.lawBody = got.body;
+  } catch (e) { /* без текста — останется название */ }
+}
+
 /** Разбор того, что страница отдала «сырым»: акты, карточки РГБ, степень по шифру, КАПС. */
 function postProcess(rec) {
   if (rec.lawRaw) Object.assign(rec, parseLegalTitle(rec.lawRaw, rec.lawBody));
@@ -194,7 +213,10 @@ async function pagesFromPdf(rec, tab) {
 
 function statusFor(rec, error) {
   if (error) return [error, 'warn'];
-  if (rec.type === 'law') return ['Нормативный акт — проверьте вид, дату и номер', 'ok'];
+  if (rec.type === 'law') {
+    const noNumber = !/Конституция/i.test(rec.title || '') && (!rec.lawDate || !rec.lawNumber);
+    return noNumber ? ['Нормативный акт · впишите дату и номер', 'warn'] : ['Нормативный акт — проверьте вид, дату и номер', 'ok'];
+  }
   if (rec.authorsIncomplete) return ['Сайт показал не всех авторов — допишите', 'warn'];
   if (rec.type === 'thesis') {
     return rec.city ? ['Диссертация — проверьте степень и место защиты', 'ok'] : ['Диссертация · впишите город защиты', 'warn'];
@@ -212,6 +234,7 @@ async function init() {
   await loadOptions();
   refreshCount();
   const { rec, error, tab } = await readActiveTab();
+  if (!error) await enrichFromIps(rec, tab);
   postProcess(rec);
   pageDoi = normalizeDoi(rec.doi);
   fillForm(rec);
@@ -254,6 +277,6 @@ $('#openList').addEventListener('click', () => chrome.tabs.create({ url: chrome.
 document.querySelectorAll('button.copy').forEach((btn) => {
   btn.addEventListener('click', () => copyFrom(btn.dataset.target, btn));
 });
-['#optNbsp', '#optDoi', '#optDoiColon'].forEach((id) => $(id).addEventListener('change', saveOptions));
+['#optStandard', '#optAdoption', '#optNbsp', '#optDoi', '#optDoiColon'].forEach((id) => $(id).addEventListener('change', saveOptions));
 
 init();

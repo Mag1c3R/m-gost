@@ -154,20 +154,29 @@ export function extractPageMetadata() {
   const field = (re) => ((bodyText.match(re) || [])[1] || '').trim();
   const lcFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 
-  if (/(^|\.)(consultant|garant)\.ru$/.test(host)) {
+  if (/(^|\.)(consultant|garant)\.ru$/.test(host) || /(^|\.)pravo\.gov\.ru$/.test(host)) {
     // Нормативный акт: заголовок и начало текста разбираются в окне расширения (src/law.js).
-    // У Гаранта в h1 народное название («Закон об образовании»), официальное — в абзаце p.s_3.
-    const official = /garant/.test(host) ? document.querySelector('p.s_3') : null;
+    // У Гаранта в h1 народное название («Закон об образовании»), официальное — в абзаце p.s_3;
+    // на publication.pravo.gov.ru — в блоке .document-name.
+    const official = document.querySelector(/garant/.test(host) ? 'p.s_3' : '.document-name');
     const h1 = document.querySelector('h1');
-    const head = ((official || h1) && (official || h1).innerText.trim()) || document.title;
-    const start = Math.max(0, bodyText.indexOf(head.split('\n')[0]));
+    let head = ((official || h1) && (official || h1).innerText.trim()) || document.title;
+    const text = bodyText;
+    // ИПС pravo.gov.ru: в странице только название, текст акта окно расширения запросит отдельно (src/ips.js).
+    const nd = /pravo\.gov\.ru$/.test(host) && /\/proxy\/ips/.test(location.pathname) ? new URLSearchParams(location.search).get('nd') : '';
+    if (nd) {
+      rec.ipsNd = nd;
+      head = document.title.trim();
+    }
+    const start = Math.max(0, text.indexOf(head.split('\n')[0]));
     rec.type = 'law';
     rec.lawRaw = head;
-    rec.lawBody = bodyText.slice(start, start + 3000);
+    rec.lawBody = text.slice(start, start + 3000);
     rec.authors = [];
     rec.year = '';
     rec.doi = '';
-    rec.siteName = /consultant/.test(host) ? 'КонсультантПлюс' : 'ГАРАНТ.РУ';
+    rec.siteName = /consultant/.test(host) ? 'КонсультантПлюс'
+      : /garant/.test(host) ? 'ГАРАНТ.РУ' : 'Официальный интернет-портал правовой информации';
     rec.source.push('law');
   } else if (/(^|\.)rsl\.ru$/.test(host) && /\/record\//.test(location.pathname)) {
     // Каталог РГБ: карточка целиком в заголовке вкладки, разбирается в src/cards.js.

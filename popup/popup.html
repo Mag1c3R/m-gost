@@ -29,6 +29,13 @@
       </div>
       <p id="foot" class="out" tabindex="0"></p>
     </div>
+    <div class="result">
+      <div class="result-head">
+        <span>Внутритекстовая ссылка <small class="hint">страница — из поля выше</small></span>
+        <button class="copy" data-target="intext" title="Скопировать">Копировать</button>
+      </div>
+      <p id="intext" class="out" tabindex="0"></p>
+    </div>
   </section>
 
   <details id="editor" open>
@@ -140,12 +147,19 @@
 
   <details id="settings">
     <summary>Настройки</summary>
+    <label class="std">Стандарт оформления
+      <select id="optStandard">
+        <option value="2018">ГОСТ Р 7.0.100-2018 — действующий</option>
+        <option value="2003">ГОСТ 7.1-2003 — если его требует методичка</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="optAdoption"> У законов указывать «[принят … : одобрен …]»</label>
     <label class="check"><input type="checkbox" id="optNbsp"> Неразрывные пробелы (И.&nbsp;И.&nbsp;Иванов)</label>
     <label class="check"><input type="checkbox" id="optDoi"> Добавлять DOI в запись</label>
     <label class="check"><input type="checkbox" id="optDoiColon"> Писать «DOI:» с двоеточием</label>
   </details>
 
-  <footer>ГОСТ Р 7.0.100-2018 · ГОСТ Р 7.0.5-2008 · проверяйте требования своей методички</footer>
+  <footer><span id="stdName">ГОСТ Р 7.0.100-2018</span> · ГОСТ Р 7.0.5-2008 · проверяйте требования своей методички</footer>
 
   <script type="module" src="popup.js"></script>
 </body>

@@ -73,9 +73,15 @@ export function parseLegalTitle(raw, body = '') {
   if (ed) { out.lawEdition = `ред. от ${toNumericDate(ed[1]) || squash(ed[1])}`; t = t.replace(ed[0], ' '); }
 
   // Название — в кавычках; если кавычек нет (кодекс), весь заголовок без сокращения в скобках.
-  const q = t.match(/["«“]([^"»”]+)["»”]/);
+  // Кавычки бывают вложенными: «О внесении изменений в … Федерального закона "О …"» — поэтому
+  // берём от первой кавычки до последней, а внутренние превращаем в «ёлочки».
   let rest = t;
-  if (q) { out.title = squash(q[1]); rest = t.replace(q[0], ' '); }
+  const open = t.search(/["«“„]/);
+  const close = Math.max(t.lastIndexOf('"'), t.lastIndexOf('»'), t.lastIndexOf('”'));
+  if (open >= 0 && close > open) {
+    out.title = squash(t.slice(open + 1, close)).replace(/"([^"]+)"?/g, '«$1»').replace(/„([^“]+)“/g, '«$1»');
+    rest = `${t.slice(0, open)} ${t.slice(close + 1)}`;
+  }
 
   const date = rest.match(new RegExp(`от\\s+(\\d{1,2}\\.\\d{1,2}\\.\\d{4}|\\d{1,2}\\s+(?:${MONTH_RE})\\s+\\d{4})(?:\\s*г\\.)?`, 'i'));
   if (date) { out.lawDate = toNumericDate(date[1]); rest = rest.replace(date[0], ' '); }

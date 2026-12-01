@@ -1,6 +1,6 @@
 // M-GOST — форматирование библиографических записей.
-// Список литературы: ГОСТ Р 7.0.100-2018, ссылки на сетевые ресурсы: ГОСТ Р 7.0.108-2022.
-// Подстрочная ссылка: упрощённая форма по ГОСТ Р 7.0.5-2008.
+// Список литературы: ГОСТ Р 7.0.100-2018 (по умолчанию) или ГОСТ 7.1-2003 (по выбору в настройках).
+// Подстрочная и внутритекстовая ссылки: упрощённая форма по ГОСТ Р 7.0.5-2008.
 // Модуль без зависимостей от браузера — его можно тестировать в Node.
 
 const NBSP = '\u00A0';
@@ -12,7 +12,11 @@ export const DEFAULT_OPTIONS = {
   nbsp: true,          // неразрывные пробелы в инициалах и перед тире
   includeDoi: true,    // добавлять DOI в конец записи
   doiLabel: 'DOI: ',   // в ГОСТе встречаются и «DOI », и «DOI: » — оставлено настраиваемым
+  standard: '2018',    // '2018' — ГОСТ Р 7.0.100-2018, '2003' — ГОСТ 7.1-2003
+  lawAdoption: true,   // «[принят … : одобрен …]» у законов, если сведения есть
 };
+
+export const STANDARDS = { 2018: 'ГОСТ Р 7.0.100-2018', 2003: 'ГОСТ 7.1-2003' };
 
 const CYR = /[А-Яа-яЁё]/;
 
@@ -408,14 +412,15 @@ function bibThesis(r, opt) {
  *  : [принят Государственной думой 21 декабря 2012 года : одобрен Советом Федерации 26 декабря 2012 года]»
  */
 function lawTitle(r, opt, { adoption = true } = {}) {
-  let act = clean(r.lawKind);
+  const old = opt.standard === '2003';
+  let act = old ? kind2003(r.lawKind) : clean(r.lawKind);
   if (clean(r.lawDate)) act = `${act} от ${clean(r.lawDate)}`.trim();
   const num = clean(r.lawNumber).replace(/^(N|№)\s*/i, '');
   if (num) act = `${act} №${sp(opt)}${num}`.trim();
   if (clean(r.lawEdition)) act += ` (${noDot(r.lawEdition).replace(/^\(|\)$/g, '')})`;
-  let s = noDot(fullTitle(r));
+  let s = old ? titleWithGmd(r) : noDot(fullTitle(r));
   if (act) s += ` : ${act}`;
-  if (adoption && noDot(r.lawAdoption)) s += ` : [${noDot(r.lawAdoption).replace(/^\[|\]$/g, '')}]`;
+  if (adoption && opt.lawAdoption && noDot(r.lawAdoption)) s += ` : [${noDot(r.lawAdoption).replace(/^\[|\]$/g, '')}]`;
   return s;
 }
 
@@ -448,7 +453,7 @@ function footnoteThesis(r, opt, citedPage) {
   const a = r.authors.filter(isPerson)[0];
   const kind = r.thesisKind === 'autoreferat' ? 'автореф. дис.' : 'дис.';
   const deg = clean(r.degree);
-  let lead = `${a ? footnoteName(a, opt) + ' ' : ''}${noDot(fullTitle(r))} : ${kind}${deg ? ` … ${abbrDegree(deg)}` : ''}`;
+  let lead = `${a ? footnoteName(a, opt) + ' ' : ''}${opt.standard === '2003' ? titleWithGmd(r) : noDot(fullTitle(r))} : ${kind}${deg ? ` … ${abbrDegree(deg)}` : ''}`;
   const parts = [lead];
   const place = [clean(r.city), clean(r.year)].filter(Boolean).join(', ');
   if (place) parts.push(place);
@@ -466,7 +471,7 @@ function footnote(r, opt, citedPage) {
   const orgs = r.authors.filter((a) => !isPerson(a)).map((a) => a.family);
   const n = persons.length;
   let lead = '';
-  let title = noDot(fullTitle(r));
+  let title = opt.standard === '2003' ? titleWithGmd(r) : noDot(fullTitle(r));
   if (n >= 1 && n <= 3) {
     lead = persons.map((a) => footnoteName(a, opt)).join(', ') + ' ';
   } else if (n >= 4) {
@@ -500,6 +505,124 @@ function footnote(r, opt, citedPage) {
   return parts.map(noDot).filter(Boolean).join('. ') + '.';
 }
 
+// ---------- ГОСТ 7.1-2003 ----------
+// Отличия от ГОСТ Р 7.0.100-2018, которые учитываются:
+//  • «[Электронный ресурс]» сразу после основного заглавия вместо области «— Текст : электронный»;
+//  • «— Режим доступа: …» вместо «— URL: …»; у печатных изданий области вида содержания нет;
+//  • сокращённые названия городов (М., СПб.) и вида акта («федер. закон»);
+//  • 4 автора и больше — без заголовка, после «/» первый автор и [и др.];
+//  • диссертация: «дис. … канд. социол. наук : 22.00.08».
+
+const GMD = { ru: '[Электронный ресурс]', en: '[Electronic resource]' };
+const ACCESS = { ru: 'Режим доступа', en: 'Mode of access' };
+const CITY_ABBR = {
+  Москва: 'М.', 'Санкт-Петербург': 'СПб.', Ленинград: 'Л.', 'Ростов-на-Дону': 'Ростов н/Д', 'Нижний Новгород': 'Н. Новгород',
+};
+
+const gmdOf = (r) => (r.medium === 'print' ? '' : ` ${GMD[r.lang] || GMD.ru}`);
+
+/** «Заглавие [Электронный ресурс] : подзаголовок» */
+function titleWithGmd(r) {
+  const main = `${noDot(r.title)}${gmdOf(r)}`;
+  const sub = noDot(r.subtitle);
+  const norm = (x) => x.toLowerCase().replace(/[^0-9a-zа-яё]+/g, ' ').trim();
+  return sub && !norm(r.title).includes(norm(sub)) ? `${main} : ${sub}` : main;
+}
+
+/** «федер. закон», «указ Президента Рос. Федерации» */
+export function kind2003(kind) {
+  const k = clean(kind);
+  if (!k) return '';
+  if (/^Федеральный конституционный закон$/i.test(k)) return 'федер. конституц. закон';
+  if (/^Федеральный закон$/i.test(k)) return 'федер. закон';
+  const t = k.replace(/Российской Федерации/g, 'Рос. Федерации');
+  return t.charAt(0).toLowerCase() + t.slice(1);
+}
+
+const city2003 = (c) => CITY_ABBR[clean(c)] || clean(c);
+
+function url2003(r) {
+  if (!r.url || r.medium === 'print') return '';
+  return `${ACCESS[r.lang] || ACCESS.ru}: ${clean(r.url)} (${r.t.accessed}: ${r.accessDate || todayRu()})`;
+}
+
+function head2003(r, opt, titleText) {
+  const persons = r.authors.filter(isPerson);
+  const orgs = r.authors.filter((a) => !isPerson(a)).map((a) => a.family);
+  const n = persons.length;
+  let heading = '';
+  let resp = '';
+  if (n >= 1 && n <= 3) {
+    heading = headingName(persons[0], opt);
+    resp = persons.map((a) => respName(a, opt)).join(', ');
+  } else if (n >= 4) {
+    resp = `${respName(persons[0], opt)} ${r.t.etAl}`;
+  }
+  if (orgs.length) resp = [resp, orgs.join(', ')].filter(Boolean).join(' ; ');
+  const body = resp ? `${titleText} / ${resp}` : titleText;
+  return heading ? `${heading} ${body}` : body;
+}
+
+function bib2003(r, opt) {
+  const tail = [];
+  if (r.type === 'article') {
+    const first = head2003(r, opt, titleWithGmd(r));
+    const bits = [clean(r.year), volIssue(r, opt)];
+    const pages = normalizePages(r.pages);
+    if (pages) bits.push(`${r.t.p}${sp(opt)}${pages}`);
+    const host = noDot(r.journal) ? areas([`// ${noDot(r.journal)}`, ...bits], opt) : '';
+    const lead = host ? `${noDot(first)} ${host}` : first;
+    return areas([lead, ...(host ? [] : bits), url2003(r), doiPart(r, opt)], opt) + '.';
+  }
+  if (r.type === 'book') {
+    const first = head2003(r, opt, titleWithGmd(r));
+    const pub = [city2003(r.city), clean(r.publisher)].filter(Boolean).join(' : ');
+    const series = noDot(r.series) ? `(${noDot(r.series).replace(/^\(|\)$/g, '')})` : '';
+    const isbn = clean(r.isbn) ? `ISBN ${clean(r.isbn).replace(/^ISBN\s*/i, '')}` : '';
+    tail.push(normalizeEdition(r.edition), [pub, clean(r.year)].filter(Boolean).join(', '), extentPart(r, opt), series, isbn);
+    return areas([first, ...tail, url2003(r), doiPart(r, opt)], opt) + '.';
+  }
+  if (r.type === 'thesis') {
+    const a = r.authors.filter(isPerson)[0];
+    const kind = r.thesisKind === 'autoreferat' ? 'автореф. дис.' : 'дис.';
+    const deg = clean(r.degree);
+    const code = (clean(r.specialty).match(/^\d+(?:\.\d+)+/) || [''])[0];
+    let body = `${titleWithGmd(r)} : ${kind}${deg ? ` … ${abbrDegree(deg)}` : ''}${code ? ` : ${code}` : ''}`;
+    if (a) body = `${headingName(a, opt)} ${body} / ${thesisRespName(a, opt)}`;
+    const place = [city2003(r.city), clean(r.year)].filter(Boolean).join(', ');
+    return areas([body, place, extentPart(r, opt), url2003(r)], opt) + '.';
+  }
+  if (r.type === 'law') {
+    let head = lawTitle(r, opt);
+    if (r.medium !== 'print' && noDot(r.siteName)) head += ` // ${noDot(r.siteName)}`;
+    return areas([head, url2003(r)], opt) + '.';
+  }
+  // Сайт
+  const first = head2003(r, opt, titleWithGmd(r));
+  const host = noDot(r.siteName) ? areas([`// ${noDot(r.siteName)}`, clean(r.year)], opt) : clean(r.year);
+  const lead = noDot(r.siteName) ? `${noDot(first)} ${host}` : areas([first, host], opt);
+  return areas([lead, url2003(r)], opt) + '.';
+}
+
+// ---------- Внутритекстовая ссылка (ГОСТ Р 7.0.5-2008) ----------
+
+/** «Ремонт и эксплуатация оборудования…» — длинное заглавие сокращается до первых слов. */
+function shortTitle(t) {
+  const words = noDot(t).split(' ');
+  return words.length > 8 ? `${words.slice(0, 6).join(' ')}…` : words.join(' ');
+}
+
+function inText(r, opt, cited) {
+  const persons = r.authors.filter(isPerson);
+  const lead = persons.length >= 1 && persons.length <= 3 && r.type !== 'law' ? persons[0].family : shortTitle(r.title);
+  const year = r.type === 'law' ? (clean(r.lawDate).match(/\d{4}$/) || [''])[0] : clean(r.year);
+  const c = clean(cited);
+  let where = '';
+  if (c && r.type === 'law') where = /^\d/.test(c) ? `ст.${sp(opt)}${c}` : c;
+  else if (normalizePages(c)) where = `${r.t.pp}${sp(opt)}${normalizePages(c)}`;
+  return `[${[lead, year, where].filter(Boolean).join(', ')}]`;
+}
+
 // ---------- Публичный API ----------
 
 export function formatBibliography(rec, options = {}) {
@@ -507,6 +630,7 @@ export function formatBibliography(rec, options = {}) {
   const r = prepare({ medium: 'electronic', ...rec });
   if (!clean(r.title)) return '';
   const type = r.type || (r.journal ? 'article' : 'webpage');
+  if (opt.standard === '2003') return bib2003({ ...r, type }, opt);
   if (type === 'article') return bibArticle({ ...r, type }, opt);
   if (type === 'book') return bibBook({ ...r, type }, opt);
   if (type === 'thesis') return bibThesis({ ...r, type }, opt);
@@ -520,4 +644,13 @@ export function formatFootnote(rec, options = {}, citedPage = '') {
   if (!clean(r.title)) return '';
   const type = r.type || (r.journal ? 'article' : 'webpage');
   return footnote({ ...r, type }, opt, citedPage);
+}
+
+/** Внутритекстовая ссылка: [Иванов, 2020, с. 45]; для закона — [Об образовании в Российской…, 2012, ст. 5]. */
+export function formatInText(rec, options = {}, citedPage = '') {
+  const opt = { ...DEFAULT_OPTIONS, ...options };
+  const r = prepare({ medium: 'electronic', ...rec });
+  if (!clean(r.title)) return '';
+  const type = r.type || (r.journal ? 'article' : 'webpage');
+  return inText({ ...r, type }, opt, citedPage);
 }
